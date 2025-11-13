@@ -1,0 +1,195 @@
+PROGRAM:
+MySQL Setup
+CREATE DATABASE grievance_db;
+USE grievance_db;
+CREATE TABLE users (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  username VARCHAR(50) UNIQUE NOT NULL,
+  password VARCHAR(100) NOT NULL,
+  role ENUM('student', 'admin') NOT NULL
+);
+CREATE TABLE grievances (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  student_id INT,
+  category VARCHAR(50),
+  description TEXT,
+  status VARCHAR(20) DEFAULT 'Pending'
+);
+INSERT INTO users (username, password, role) VALUES
+('admin', 'admin123', 'admin'),
+('student1', 'pass123', 'student');
+
+INSERT INTO grievances (student_id, category, description, status)
+VALUES (1, 'Hostel', 'Water leakage in bathroom', 'Pending');grievances
+
+
+
+
+Java Code:
+package studentgrievance;
+
+import javax.swing.*;
+import java.awt.*;
+import java.awt.event.*;
+import java.sql.*;
+public class GrievanceSystem {
+static Connection conn;
+public static void main(String[] args) {
+try {
+conn = DriverManager.getConnection("jdbc:mysql://localhost:3306/grievance_db", "root", "yamz");
+} catch (Exception e) {
+JOptionPane.showMessageDialog(null, "DB Error: " + e.getMessage());
+return;
+}
+SwingUtilities.invokeLater(() -> new LoginFrame());
+}
+static class LoginFrame extends JFrame {
+JTextField user = new JTextField(10);
+JPasswordField pass = new JPasswordField(10);
+JButton login = new JButton("Login"), register = new JButton("Register");
+LoginFrame() {
+setTitle("Login");
+
+
+
+setLayout(new GridLayout(3, 2));
+add(new JLabel("Username")); add(user);
+add(new JLabel("Password")); add(pass);
+add(login); add(register);
+setSize(300, 150); setLocationRelativeTo(null); setDefaultCloseOperation(EXIT_ON_CLOSE);
+login.addActionListener(e -> login());
+register.addActionListener(e -> new RegisterFrame());
+setVisible(true);
+}
+void login() {
+try {
+PreparedStatement ps = conn.prepareStatement("SELECT * FROM users WHERE username=? AND password=?");
+ps.setString(1, user.getText());
+ps.setString(2, new String(pass.getPassword()));
+ResultSet rs = ps.executeQuery();
+if (rs.next()) {
+dispose();
+if ("admin".equals(rs.getString("role"))) new AdminFrame();
+else new GrievanceFrame(rs.getInt("id"));
+} else JOptionPane.showMessageDialog(this, "Invalid credentials");
+} catch (Exception ex) {
+JOptionPane.showMessageDialog(this, ex.getMessage());
+}
+}
+}
+
+
+static class RegisterFrame extends JFrame {
+JTextField user = new JTextField(10);
+JPasswordField pass = new JPasswordField(10);
+JComboBox<String> role = new JComboBox<>(new String[]{"student", "admin"});
+JButton register = new JButton("Register");
+RegisterFrame() {
+setTitle("Register");
+setLayout(new GridLayout(4, 2));
+add(new JLabel("Username")); add(user);
+add(new JLabel("Password")); add(pass);
+add(new JLabel("Role")); add(role);
+add(register);
+setSize(300, 200); setLocationRelativeTo(null); setDefaultCloseOperation(DISPOSE_ON_CLOSE);
+register.addActionListener(e -> register());
+setVisible(true);
+}
+
+void register() {
+try {
+PreparedStatement ps = conn.prepareStatement("INSERT INTO users(username, password, role) VALUES(?, ?, ?)");
+ps.setString(1, user.getText());
+ps.setString(2, new String(pass.getPassword()));
+ps.setString(3, (String) role.getSelectedItem());
+ps.executeUpdate();
+
+
+
+JOptionPane.showMessageDialog(this, "Registered successfully");
+dispose();
+} catch (Exception ex) {
+JOptionPane.showMessageDialog(this, ex.getMessage());
+}
+}
+}
+static class GrievanceFrame extends JFrame {
+JTextField category = new JTextField(15);
+JTextArea desc = new JTextArea(5, 20);
+JButton submit = new JButton("Submit");
+int studentId;
+GrievanceFrame(int id) {
+studentId = id;
+setTitle("Submit Grievance");
+setLayout(new FlowLayout());
+add(new JLabel("Category")); add(category);
+add(new JLabel("Description")); add(new JScrollPane(desc));
+add(submit);
+setSize(400, 300); setLocationRelativeTo(null); setDefaultCloseOperation(EXIT_ON_CLOSE);
+submit.addActionListener(e -> submit());
+setVisible(true);
+}
+void submit() {
+try {
+PreparedStatement ps = conn.prepareStatement("INSERT INTO grievances(student_id, category, description) VALUES(?, ?, ?)");
+
+ps.setInt(1, studentId);
+ps.setString(2, category.getText());
+ps.setString(3, desc.getText());
+ps.executeUpdate();
+JOptionPane.showMessageDialog(this, "Grievance submitted");
+} catch (Exception ex) {
+JOptionPane.showMessageDialog(this, ex.getMessage());
+}
+}
+}
+
+static class AdminFrame extends JFrame {
+JTextArea display = new JTextArea(15, 40);
+JTextField idField = new JTextField(5);
+JComboBox<String> status = new JComboBox<>(new String[]{"Pending", "Resolved"});
+JButton update = new JButton("Update");
+AdminFrame() {
+setTitle("Admin Dashboard");
+setLayout(new FlowLayout());
+add(new JScrollPane(display));
+add(new JLabel("Grievance ID")); add(idField);
+add(new JLabel("New Status")); add(status);
+add(update);
+setSize(500, 400); setLocationRelativeTo(null); setDefaultCloseOperation(EXIT_ON_CLOSE);
+
+
+
+update.addActionListener(e -> updateStatus());
+loadGrievances();
+setVisible(true);
+}
+void loadGrievances() {
+try {
+Statement st = conn.createStatement();
+ResultSet rs = st.executeQuery("SELECT * FROM grievances");
+while (rs.next()) {
+display.append("ID: " + rs.getInt("id") + ", Category: " + rs.getString("category") +
+", Status: " + rs.getString("status") + "\n");
+}
+} catch (Exception ex) {
+JOptionPane.showMessageDialog(this, ex.getMessage());
+}
+}
+void updateStatus() {
+try {
+PreparedStatement ps = conn.prepareStatement("UPDATE grievances SET status=? WHERE id=?");
+ps.setString(1, (String) status.getSelectedItem());
+ps.setInt(2, Integer.parseInt(idField.getText()));
+ps.executeUpdate();
+JOptionPane.showMessageDialog(this, "Status updated");
+display.setText("");
+
+
+
+loadGrievances();
+} catch (Exception ex) {
+JOptionPane.showMessageDialog(this, ex.getMessage());
+}
+}
+}}
